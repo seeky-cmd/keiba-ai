@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>三連複予想AI</title>
+<style>
+:root {
+  --bg: #0f0f0f;
+  --surface: #1a1a1a;
+  --surface2: #242424;
+  --border: #2e2e2e;
+  --gold: #c8a84b;
+  --gold2: #e8c86a;
+  --text: #e8e8e8;
+  --text2: #999;
+  --text3: #666;
+  --red: #d64040;
+  --blue: #4080d0;
+  --green: #40a060;
+  --accent: #c8a84b;
+  --radius: 10px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
+  font-size: 14px;
+  min-height: 100vh;
+  padding-bottom: 40px;
+}
+
+/* ヘッダー */
+.header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 14px 16px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+.header-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--gold);
+  letter-spacing: 1px;
+}
+.header-sub {
+  font-size: 11px;
+  color: var(--text3);
+  margin-top: 2px;
+}
+
+/* セクション */
+.section {
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.section-title {
+  font-size: 11px;
+  color: var(--text3);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+
+/* 選択ボタングリッド */
+.btn-grid {
+  display: grid;
+  gap: 8px;
+}
+.btn-grid-2 { grid-template-columns: repeat(2, 1fr); }
+.btn-grid-3 { grid-template-columns: repeat(3, 1fr); }
+.btn-grid-4 { grid-template-columns: repeat(4, 1fr); }
+.btn-grid-5 { grid-template-columns: repeat(5, 1fr); }
+
+.sel-btn {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text2);
+  font-size: 13px;
+  font-family: inherit;
+  padding: 10px 4px;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.15s;
+  line-height: 1.3;
+}
+.sel-btn:active { transform: scale(0.97); }
+.sel-btn.active {
+  background: rgba(200,168,75,0.15);
+  border-color: var(--gold);
+  color: var(--gold);
+  font-weight: 700;
+}
+
+/* 距離スライダー */
+.distance-display {
+  text-align: center;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--gold);
+  margin-bottom: 10px;
+  letter-spacing: 1px;
+}
+.distance-display span {
+  font-size: 13px;
+  color: var(--text3);
+  font-weight: 400;
+}
+input[type=range] {
+  width: 100%;
+  height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+  outline: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  background: var(--gold);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.distance-labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 10px;
+  color: var(--text3);
+}
+
+/* 展開選択 */
+.tenkei-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.tenkei-btn {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 10px;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.15s;
+}
+.tenkei-btn.active {
+  background: rgba(200,168,75,0.12);
+  border-color: var(--gold);
+}
+.tenkei-icon { font-size: 22px; margin-bottom: 4px; }
+.tenkei-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+.tenkei-desc { font-size: 11px; color: var(--text3); margin-top: 3px; }
+.tenkei-btn.active .tenkei-label { color: var(--gold); }
+
+/* 実行ボタン */
+.run-section { padding: 16px; }
+.run-btn {
+  width: 100%;
+  background: var(--gold);
+  border: none;
+  border-radius: 10px;
+  color: #1a1400;
+  font-size: 15px;
+  font-weight: 700;
+  font-family: inherit;
+  padding: 16px;
+  cursor: pointer;
+  letter-spacing: 1px;
+  transition: all 0.2s;
+}
+.run-btn:active { transform: scale(0.98); opacity: 0.9; }
+.run-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ローディング */
+#loading {
+  display: none;
+  padding: 40px 16px;
+  text-align: center;
+}
+.loading-spinner {
+  width: 36px;
+  height: 36px;
+  border: 3px solid var(--border);
+  border-top-color: var(--gold);
+  border-radius: 50%;
+  margin: 0 auto 16px;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-text { font-size: 13px; color: var(--text3); }
+
+/* 結果エリア */
+#result { display: none; }
+
+.result-header {
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.result-label {
+  font-size: 11px;
+  color: var(--text3);
+  letter-spacing: 2px;
+  margin-bottom: 6px;
+}
+.result-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--gold);
+}
+.result-meta {
+  font-size: 12px;
+  color: var(--text2);
+  margin-top: 4px;
+}
+
+/* 荒れ度バー */
+.arekido-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.arekido-label { font-size: 12px; color: var(--text3); width: 50px; flex-shrink: 0; }
+.arekido-bar {
+  flex: 1;
+  height: 6px;
+  background: var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.arekido-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--green), var(--gold), var(--red));
+  transition: width 0.8s ease;
+}
+.arekido-val {
+  font-size: 13px;
+  font-weight: 700;
+  width: 36px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+/* コース特性タグ */
+.tags-row {
+  padding: 12px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.tag {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  font-size: 11px;
+  color: var(--text2);
+  padding: 4px 10px;
+}
+.tag.highlight {
+  background: rgba(200,168,75,0.1);
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.tag.warn {
+  background: rgba(214,64,64,0.1);
+  border-color: var(--red);
+  color: var(--red);
+}
+
+/* フォーメーション */
+.formation-section {
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.formation-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.form-row {
+  margin-bottom: 16px;
+}
+.form-row-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.form-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.badge-1 { background: var(--red); color: white; }
+.badge-2 { background: var(--blue); color: white; }
+.badge-3 { background: var(--text3); color: white; }
+
+.form-row-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+.form-count {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text3);
+  background: var(--surface2);
+  border-radius: 20px;
+  padding: 2px 8px;
+}
+
+.form-detail {
+  background: var(--surface2);
+  border-radius: 8px;
+  padding: 12px;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.form-odds {
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.form-odds .r1 { color: var(--red); }
+.form-odds .r2 { color: var(--blue); }
+.form-odds .r3 { color: var(--text2); }
+.form-cond {
+  color: var(--text2);
+  font-size: 12px;
+}
+.form-warn {
+  color: var(--red);
+  font-size: 11px;
+  margin-top: 4px;
+}
+.form-point {
+  color: var(--gold);
+  font-size: 11px;
+  margin-top: 4px;
+}
+
+/* 買い目点数 */
+.ticket-info {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+.ticket-box {
+  flex: 1;
+  background: var(--surface2);
+  border-radius: 8px;
+  padding: 12px;
+  text-align: center;
+}
+.ticket-num {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--gold);
+}
+.ticket-label { font-size: 11px; color: var(--text3); margin-top: 2px; }
+
+/* 血統・騎手メモ */
+.memo-section {
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.memo-title {
+  font-size: 12px;
+  color: var(--text3);
+  letter-spacing: 1px;
+  margin-bottom: 10px;
+}
+.memo-item {
+  display: flex;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  align-items: flex-start;
+}
+.memo-item:last-child { border-bottom: none; }
+.memo-icon { font-size: 14px; flex-shrink: 0; margin-top: 1px; }
+.memo-text { font-size: 12px; color: var(--text2); line-height: 1.6; }
+.memo-text strong { color: var(--text); }
+
+/* アドバイス */
+.advice-section { padding: 16px; }
+.advice-box {
+  background: rgba(200,168,75,0.07);
+  border: 1px solid rgba(200,168,75,0.25);
+  border-radius: 10px;
+  padding: 14px;
+  font-size: 13px;
+  color: var(--text2);
+  line-height: 1.8;
+}
+.advice-box strong { color: var(--gold); }
+
+/* 重賞バナー */
+.graded-banner {
+  background: rgba(200,168,75,0.08);
+  border: 1px solid rgba(200,168,75,0.2);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 12px 16px 0;
+  font-size: 12px;
+  color: var(--text2);
+  display: none;
+}
+.graded-banner a {
+  color: var(--gold);
+  text-decoration: underline;
+}
+
+/* リセットボタン */
+.reset-btn {
+  display: block;
+  width: calc(100% - 32px);
+  margin: 16px auto 0;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text3);
+  font-size: 13px;
+  font-family: inherit;
+  padding: 12px;
+  cursor: pointer;
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-title">三連複 回収率予想AI</div>
+  <div class="header-sub">コース特性×展開×血統 フォーメーション提案</div>
+</div>
+
+<!-- STEP1: 競馬場 -->
+<div class="section">
+  <div class="section-title">STEP 1 ｜ 競馬場</div>
+  <div class="btn-grid btn-grid-5" id="course-grid">
+    <button class="sel-btn" data-val="東京">東京</button>
+    <button class="sel-btn" data-val="中山">中山</button>
+    <button class="sel-btn" data-val="阪神">阪神</button>
+    <button class="sel-btn" data-val="京都">京都</button>
+    <button class="sel-btn" data-val="中京">中京</button>
+    <button class="sel-btn" data-val="新潟">新潟</button>
+    <button class="sel-btn" data-val="福島">福島</button>
+    <button class="sel-btn" data-val="小倉">小倉</button>
+    <button class="sel-btn" data-val="札幌">札幌</button>
+    <button class="sel-btn" data-val="函館">函館</button>
+  </div>
+</div>
+
+<!-- STEP2: 芝/ダート -->
+<div class="section">
+  <div class="section-title">STEP 2 ｜ コース種別</div>
+  <div class="btn-grid btn-grid-2" id="surface-grid">
+    <button class="sel-btn" data-val="芝">🌿 芝</button>
+    <button class="sel-btn" data-val="ダート">🟤 ダート</button>
+  </div>
+</div>
+
+<!-- STEP3: 距離 -->
+<div class="section">
+  <div class="section-title">STEP 3 ｜ 距離</div>
+  <div class="distance-display" id="dist-display">1600<span>m</span></div>
+  <input type="range" id="dist-slider" min="0" max="22" value="6" step="1">
+  <div class="distance-labels"><span>1000m</span><span>2000m</span><span>3200m</span></div>
+</div>
+
+<!-- STEP4: 頭数 -->
+<div class="section">
+  <div class="section-title">STEP 4 ｜ 頭数</div>
+  <div class="btn-grid btn-grid-4" id="heads-grid">
+    <button class="sel-btn" data-val="8">8頭</button>
+    <button class="sel-btn" data-val="10">10頭</button>
+    <button class="sel-btn" data-val="12">12頭</button>
+    <button class="sel-btn" data-val="14">14頭</button>
+    <button class="sel-btn" data-val="16">16頭</button>
+    <button class="sel-btn" data-val="18">18頭</button>
+  </div>
+</div>
+
+<!-- STEP5: 展開 -->
+<div class="section">
+  <div class="section-title">STEP 5 ｜ 展開予想</div>
+  <div class="tenkei-row">
+    <div class="tenkei-btn" data-val="前残り" id="tenkei-mae">
+      <div class="tenkei-icon">🏇</div>
+      <div class="tenkei-label">前残り</div>
+      <div class="tenkei-desc">逃げ・先行有利</div>
+    </div>
+    <div class="tenkei-btn" data-val="差し" id="tenkei-sashi">
+      <div class="tenkei-icon">⚡</div>
+      <div class="tenkei-label">差し展開</div>
+      <div class="tenkei-desc">後方勢台頭</div>
+    </div>
+  </div>
+</div>
+
+<!-- 重賞モード -->
+<div class="section">
+  <div class="section-title">STEP 6 ｜ 重賞（任意）</div>
+  <div class="btn-grid btn-grid-2" id="grade-grid">
+    <button class="sel-btn" data-val="">通常レース</button>
+    <button class="sel-btn" data-val="重賞">重賞（G1〜G3）</button>
+  </div>
+  <div id="grade-name-wrap" style="display:none;margin-top:10px;">
+    <input type="text" id="grade-name" placeholder="例：大阪杯、日本ダービー…"
+      style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;font-family:inherit;padding:12px;outline:none;">
+  </div>
+</div>
+
+<!-- 実行 -->
+<div class="run-section">
+  <button class="run-btn" id="run-btn" onclick="generate()">フォーメーションを生成する</button>
+</div>
+
+<!-- ローディング -->
+<div id="loading">
+  <div class="loading-spinner"></div>
+  <div class="loading-text">コース特性を解析中...</div>
+</div>
+
+<!-- 結果 -->
+<div id="result"></div>
+
+<script>
+// ===== 状態管理 =====
+const state = {
+  course: null,
+  surface: null,
+  distance: 1600,
+  heads: null,
+  tenkei: null,
+  grade: '',
+  gradeName: ''
+};
+
+// 距離マップ
+const distMap = [
+  1000,1100,1150,1200,1300,1400,1500,1600,1700,1800,
+  1900,2000,2100,2200,2300,2400,2500,2600,2800,3000,3200,3400,3600
+];
+
+document.getElementById('dist-slider').addEventListener('input', function() {
+  const v = distMap[parseInt(this.value)];
+  state.distance = v;
+  document.getElementById('dist-display').innerHTML = `${v}<span>m</span>`;
+});
+
+// セレクトボタン
+function setupGrid(gridId, stateKey, cb) {
+  const grid = document.getElementById(gridId);
+  if (!grid) return;
+  grid.querySelectorAll('.sel-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+      grid.querySelectorAll('.sel-btn').forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+      state[stateKey] = this.dataset.val;
+      if (cb) cb(this.dataset.val);
+    });
+  });
+}
+
+setupGrid('course-grid', 'course');
+setupGrid('surface-grid', 'surface');
+setupGrid('heads-grid', 'heads');
+setupGrid('grade-grid', 'grade', (v) => {
+  document.getElementById('grade-name-wrap').style.display = v === '重賞' ? 'block' : 'none';
+});
+
+// 展開ボタン
+document.getElementById('tenkei-mae').addEventListener('click', function() {
+  document.getElementById('tenkei-sashi').classList.remove('active');
+  this.classList.toggle('active');
+  state.tenkei = this.classList.contains('active') ? '前残り' : null;
+});
+document.getElementById('tenkei-sashi').addEventListener('click', function() {
+  document.getElementById('tenkei-mae').classList.remove('active');
+  this.classList.toggle('active');
+  state.tenkei = this.classList.contains('active') ? '差し' : null;
+});
+
+// ===== データベース =====
+const DB = {
+  // 競馬場×距離×芝ダートの特性
+  courseData: {
+    '東京': {
+      芝: {
+        default: { arekido: 35, tenkei: '差し有利（直線525m）', tags: ['外枠有利', '上がり勝負', '直線長い'], warn: ['内枠先行人気は過信禁物（2000m除く）'] },
+        1400: { arekido: 30, tenkei: 'スロー→内前有利', tags: ['内前有利', 'スロー注意', '初角短い'], warn: [] },
+        1600: { arekido: 38, tenkei: 'タフマイル・差し有利', tags: ['スタミナ必要', '距離短縮馬◎', '中距離適性馬'], warn: ['スピード型中距離馬でも差し届かないケースあり'] },
+        2000: { arekido: 32, tenkei: '内枠有利', tags: ['内枠◎', '初角超短い'], warn: ['外枠×'] },
+        2400: { arekido: 40, tenkei: '持続力・内枠有利', tags: ['スタミナ必要', '内枠有利', '能力発揮されやすい'], warn: [] },
+      },
+      ダート: {
+        default: { arekido: 40, tenkei: '外枠・先行有利', tags: ['外枠有利', '芝スタート', '距離短縮◎'], warn: [] },
+        1400: { arekido: 38, tenkei: '先行有利（テン1位軸）', tags: ['テン1位軸', '外枠◎', '距離短縮◎'], warn: ['差し有利はG3根岸Sのみ'] },
+        1600: { arekido: 42, tenkei: '外枠先行持続型', tags: ['外枠◎', '芝スタート', 'ハイペース消耗戦'], warn: ['テン最速より外枠好位馬が安定'] },
+        1800: { arekido: 38, tenkei: 'スタミナ消耗戦', tags: ['スタミナ型◎', '外枠◎'], warn: [] },
+        2100: { arekido: 45, tenkei: '外差し有利（良馬場）', tags: ['末脚必要', '外差し◎'], warn: ['道悪なら前止まらない'] },
+      }
+    },
+    '中山': {
+      芝: {
+        default: { arekido: 55, tenkei: '小回り・先行有利', tags: ['小回り', '急坂あり', '内枠注意'], warn: ['外枠テン1位が穴（単回172%）'] },
+        1200: { arekido: 50, tenkei: '外枠テン1位が穴', tags: ['外枠テン1位◎', 'パワー型◎', '持ちタイム重視'], warn: ['内枠テン1位は意外に不振（単回32%）'] },
+        1600: { arekido: 52, tenkei: '初角短い・先行中団', tags: ['2〜4枠◎', '逃げ先行◎'], warn: ['内枠有利だが1枠は微妙'] },
+        1800: { arekido: 48, tenkei: '外枠テン上位が優勢', tags: ['外枠有利', '持ちタイム重視'], warn: ['内枠先行人気は積極的に切り（複回45%）'] },
+        2000: { arekido: 45, tenkei: '能力発揮・当日傾向重要', tags: ['能力重視', 'パワー型◎'], warn: [] },
+        2500: { arekido: 55, tenkei: '内枠有利・コーナー6回', tags: ['内枠◎', '追い込み不利', 'コーナー6回'], warn: ['外枠×'] },
+      },
+      ダート: {
+        default: { arekido: 48, tenkei: '外枠先行有利', tags: ['外枠◎（6〜8枠）', '外枠先行◎'], warn: ['1200は差し馬内枠狙い'] },
+        1200: { arekido: 50, tenkei: 'ハイペース→差し馬内枠', tags: ['芝スタート', 'ハイペース', '差し馬内枠◎'], warn: ['先行馬失速注意'] },
+        1800: { arekido: 45, tenkei: '外枠先行・急坂あり', tags: ['外枠テン1位◎', '外枠先行◎'], warn: ['内枠先行は消耗しやすい'] },
+        2400: { arekido: 52, tenkei: 'スロー・タフ消耗戦', tags: ['外枠有利', 'スロー展開', 'スタミナ型◎'], warn: [] },
+      }
+    },
+    '阪神': {
+      芝: {
+        default: { arekido: 45, tenkei: '右回り・坂あり', tags: ['坂きつい', '右回り'], warn: [] },
+        1200: { arekido: 40, tenkei: '内枠断然有利', tags: ['内枠◎（1〜3枠）', 'スロー寄り', '先行中団'], warn: ['12番枠以外の外枠先行は原則割引'] },
+        1400: { arekido: 42, tenkei: 'ハイペース・内枠有利', tags: ['内枠テン1位◎', 'ハイペース注意', '距離短縮◎'], warn: ['外枠人気先行は積極的に疑う（単回17%）'] },
+        1600: { arekido: 45, tenkei: '外枠持ちタイム上位', tags: ['外枠◎', 'テン1位は枠不問'], warn: [] },
+        1800: { arekido: 42, tenkei: '内枠有利（1600と逆転）', tags: ['内枠有利', '外枠×'], warn: ['外枠は壊滅的'] },
+        2000: { arekido: 48, tenkei: '内前有利・Sペース', tags: ['内回り', '内前◎', 'テン1位は消し材料'], warn: ['テン1位人気馬を消し（単回37%）'] },
+        2200: { arekido: 55, tenkei: '差し有利・消耗戦', tags: ['差し◎', 'タフ消耗戦', '東京でキレ負け馬◎'], warn: [] },
+        2600: { arekido: 60, tenkei: '差し有利・上がり最速', tags: ['差し◎', '上がり最速◎'], warn: [] },
+      },
+      ダート: {
+        default: { arekido: 52, tenkei: '日本一外枠有利', tags: ['外枠◎', '坂あり→先行失速', 'スタミナ◎'], warn: ['内枠先行は後半垂れやすい'] },
+        1200: { arekido: 50, tenkei: '芝スタート・差し有利', tags: ['芝スタート', 'ハイペース', '外枠差し◎'], warn: [] },
+        1400: { arekido: 52, tenkei: '外枠テン1位◎', tags: ['外枠テン1位◎', '差し◎'], warn: ['内枠テン1位は壊滅（単回33%）'] },
+        1800: { arekido: 48, tenkei: 'テン1位×外枠が軸', tags: ['テン1位外枠◎', '持続型◎'], warn: ['⑤⑥枠は評価下げ'] },
+        2000: { arekido: 50, tenkei: '外枠テン1位◎', tags: ['外枠テン1位◎'], warn: ['内枠テン1位は壊滅（単回10%）'] },
+      }
+    },
+    '京都': {
+      芝: {
+        default: { arekido: 42, tenkei: '外回り瞬発力・内回り先行', tags: ['外回り瞬発力◎', '内回り先行有利'], warn: [] },
+        1200: { arekido: 38, tenkei: '内枠先行有利', tags: ['内枠先行◎', '上り坂でスロー'], warn: ['外枠先行不可馬は構造上不利'] },
+        1400: { arekido: 45, tenkei: '外枠差し馬◎（内回り）', tags: ['マイル短縮差し馬◎', '外枠テン1位◎'], warn: ['内枠テン1位は壊滅（単回8〜10%）'] },
+        1600: { arekido: 42, tenkei: 'スロー・スタミナ型', tags: ['スタミナ型◎', '差し◎', '上がり最速◎'], warn: [] },
+        1800: { arekido: 40, tenkei: 'テン1位×内枠', tags: ['テン1位内枠◎', '差し有利'], warn: ['外枠の平凡先行人気は消し'] },
+        2000: { arekido: 38, tenkei: '内前◎', tags: ['内前◎', '初角短い'], warn: [] },
+        2200: { arekido: 50, tenkei: '距離短縮◎・タフ', tags: ['距離短縮◎', '上がり最速◎'], warn: [] },
+      },
+      ダート: {
+        default: { arekido: 48, tenkei: '外枠から先行', tags: ['外枠テン1位◎'], warn: [] },
+        1200: { arekido: 52, tenkei: '逃げ天国（内逃げ複勝51%）', tags: ['逃げ◎', '外枠テン1位◎'], warn: ['内枠先行人気は嫌う'] },
+        1800: { arekido: 42, tenkei: 'テン1位×内枠', tags: ['テン1位内枠◎', '急カーブ注意'], warn: ['外枠平凡先行は消し'] },
+        1900: { arekido: 55, tenkei: 'ハイペース・差し有利', tags: ['テン1位全体◎（単回100%超）', '1枠追込み（単回389%）'], warn: [] },
+      }
+    },
+    '中京': {
+      芝: {
+        default: { arekido: 50, tenkei: '左回り・難解', tags: ['左回り', '差し有利多め'], warn: [] },
+        1200: { arekido: 48, tenkei: '⑦⑧枠は消し', tags: ['内枠テン1位◎', '⑦⑧枠消し'], warn: ['⑦⑧枠先行は構造上スムーズに先行不可'] },
+        1400: { arekido: 52, tenkei: '差し有利', tags: ['差し◎', '脚質重視'], warn: ['外枠テン1位は壊滅（単回9%）'] },
+        2000: { arekido: 45, tenkei: '外枠テン2〜3位', tags: ['外枠テン2〜3位◎（単回89%）'], warn: ['内枠先行人気は消し材料'] },
+        2200: { arekido: 48, tenkei: '外枠テン1位◎', tags: ['外枠テン1位◎（単回100%）'], warn: [] },
+      },
+      ダート: {
+        default: { arekido: 45, tenkei: '内枠有利', tags: ['内枠有利'], warn: [] },
+        1200: { arekido: 42, tenkei: '内枠テン1位◎', tags: ['内枠（〜4枠）◎', 'テン1位◎'], warn: ['5枠以降は徐々に不利'] },
+        1400: { arekido: 40, tenkei: 'テン1位が唯一の軸', tags: ['テン1位枠不問◎（単回104%）', '先行鉄則'], warn: [] },
+      }
+    },
+    '新潟': {
+      芝: {
+        default: { arekido: 55, tenkei: '外枠・スピード有利', tags: ['外枠テン1位◎', '左回り', '平坦'], warn: [] },
+        1000: { arekido: 60, tenkei: '千直・外枠最優先', tags: ['外枠最優先', '馬なり速タイム◎'], warn: [] },
+        1200: { arekido: 52, tenkei: '外枠テン1位◎', tags: ['外枠テン1位◎', '内枠中途半端先行は疑う'], warn: [] },
+        2000: { arekido: 58, tenkei: '差し・追込み有利', tags: ['差し◎', 'テン1位は消し'], warn: ['テン1位先行馬は壊滅的'] },
+      },
+      ダート: {
+        default: { arekido: 55, tenkei: '6〜7枠テン1位◎', tags: ['6〜7枠テン1位◎'], warn: ['8枠はワンランク下げ'] },
+      }
+    },
+    '福島': {
+      芝: {
+        default: { arekido: 58, tenkei: 'Aコース内前/Bコース外差し', tags: ['コース替わり要確認', '右回り'], warn: [] },
+        1200: { arekido: 55, tenkei: 'A:内前/B:外差し', tags: ['Aコース内前◎', 'Bコース外差し◎'], warn: [] },
+        1800: { arekido: 52, tenkei: 'A:逃げ複勝42%/B:差し', tags: ['Aコース逃げ◎（複勝42%）'], warn: ['Bコース内枠1枠は複勝9%'] },
+        2000: { arekido: 62, tenkei: '差し有利・キズナ産駒◎', tags: ['差し◎', 'キズナ産駒（単回240%）'], warn: [] },
+        2600: { arekido: 65, tenkei: 'ステイゴールド系◎', tags: ['超消耗戦', 'オルフェ産駒◎（複勝47%）', 'ゴルシ産駒◎'], warn: [] },
+      },
+      ダート: {
+        default: { arekido: 55, tenkei: '先行有利', tags: [], warn: [] },
+        1150: { arekido: 52, tenkei: 'テン1位枠不問◎', tags: ['テン1位枠不問◎', '道悪1枠（単回265%）'], warn: [] },
+        2400: { arekido: 58, tenkei: '逃げ先行断然（複勝50%超）', tags: ['逃げ先行◎（複勝50%超）'], warn: [] },
+      }
+    },
+    '小倉': {
+      芝: {
+        default: { arekido: 52, tenkei: '右回り・大爆発はしにくい', tags: ['右回り', '荒れるが超高配当は少ない'], warn: [] },
+        1200: { arekido: 50, tenkei: '1枠最強・外枠はヒモ', tags: ['1枠最強', '外枠テン1位はヒモ'], warn: [] },
+        1800: { arekido: 55, tenkei: '外枠テン1位◎', tags: ['外枠テン1位◎', '3枠は特に悪い'], warn: ['内枠先行は飲み込まれやすい（特に3枠）'] },
+        2600: { arekido: 60, tenkei: '内枠テン1位◎（外枠は全滅）', tags: ['内枠テン1位◎'], warn: ['外枠テン1位は全滅（複勝率0%）'] },
+      },
+      ダート: {
+        default: { arekido: 52, tenkei: '前目先行有利', tags: ['4角先頭経験馬◎'], warn: ['4角10番手以下は壊滅的'] },
+      }
+    },
+    '札幌': {
+      芝: {
+        default: { arekido: 55, tenkei: '右回り・洋芝', tags: ['洋芝', '時計かかる', '右回り'], warn: [] },
+        1200: { arekido: 52, tenkei: '外枠テン1位が穴', tags: ['外枠テン1位◎（単回118%）', '大外枠先行警戒'], warn: ['内枠テン1位は安定感欠ける'] },
+        2000: { arekido: 58, tenkei: 'テン1位全滅・差し有利', tags: ['差し◎', '追込み◎'], warn: ['テン1位先行は壊滅'] },
+      },
+      ダート: {
+        default: { arekido: 50, tenkei: '小回り先行有利', tags: ['小回り', '4角6番手以内必須'], warn: [] },
+        1000: { arekido: 48, tenkei: '内枠テン1位◎', tags: ['内枠テン1位◎'], warn: ['外枠は厳しい'] },
+        1700: { arekido: 52, tenkei: '前目機動力重視', tags: ['4角6番手以内必須', 'ストームバード系◎'], warn: [] },
+      }
+    },
+    '函館': {
+      芝: {
+        default: { arekido: 58, tenkei: '小回り・洋芝・直線最短', tags: ['洋芝', '小回り', '直線最短', '高低差あり'], warn: [] },
+        1200: { arekido: 55, tenkei: '内枠テン2〜3位の好位差し', tags: ['内枠テン2〜3位◎', '好位差し◎'], warn: ['外枠テン1位は期待値大きくマイナス（複回66%）', 'テン最速馬は消耗しやすい'] },
+      },
+      ダート: {
+        default: { arekido: 52, tenkei: '内枠ロスなく先行', tags: ['内枠先行◎', '滞在馬のパフォーマンス良'], warn: [] },
+        1000: { arekido: 50, tenkei: '外枠テン1位◎（大外枠最優先）', tags: ['外枠テン1位◎', '大外枠最優先'], warn: [] },
+        1700: { arekido: 55, tenkei: 'テン2〜3位先行馬が安定', tags: ['テン2〜3位先行◎', 'パワー型先行◎'], warn: ['上がり勝負禁物'] },
+      }
+    }
+  },
+
+  // フォーメーション計算
+  calcFormation(course, surface, dist, heads, tenkei) {
+    const isOverseas = false;
+    const isSmall = ['中山','阪神','京都内回り','中京','福島','小倉','札幌','函館'].includes(course);
+    const isLong = dist >= 2200;
+    const isSprint = dist <= 1400;
+    const headsMid = parseInt(heads);
+
+    // 荒れ度を取得
+    const cd = this.getCourseData(course, surface, dist);
+    const arekido = cd.arekido;
+
+    // 荒れ度に応じたオッズ帯設定
+    let f1, f2, f3, buyCount;
+
+    if (arekido <= 40) {
+      // 堅い
+      f1 = { odds: '3〜15倍', count: '1〜2頭', cond: `${tenkei === '前残り' ? '逃げ・先行' : '先行・好位'}の上がり持ち馬`, role: '軸1頭目' };
+      f2 = { odds: '1〜8倍', count: '2〜3頭', cond: '人気上位の上がり持ち馬', role: '軸2頭目' };
+      f3 = { odds: '15〜50倍', count: '3〜5頭', cond: `${tenkei === '前残り' ? '先行〜中団' : '差し〜中団'}の地力ある馬`, role: 'ヒモ' };
+      buyCount = '15〜30点';
+    } else if (arekido <= 52) {
+      // 標準
+      f1 = { odds: '5〜25倍', count: '1〜2頭', cond: `${tenkei === '前残り' ? '先行・逃げ' : '差し・中団'}の上がり持ち馬`, role: '軸1頭目' };
+      f2 = { odds: '1〜8倍', count: '2頭', cond: '人気上位の上がり持ち馬1頭＋25倍以内の上がり持ち馬1頭', role: '軸2頭目' };
+      f3 = { odds: '30〜80倍', count: '4〜5頭', cond: `${tenkei === '前残り' ? '逃げ先行地力ある馬' : '差し追込の地力馬'}＋上がり持ち馬`, role: 'ヒモ' };
+      buyCount = '20〜40点';
+    } else {
+      // 荒れやすい
+      f1 = { odds: '10〜40倍', count: '1〜2頭', cond: `${tenkei === '前残り' ? '先行・逃げ' : '差し・追込'}の穴馬・上がり持ち`, role: '軸1頭目（穴）' };
+      f2 = { odds: '3〜20倍', count: '2〜3頭', cond: '中穴人気の上がり持ち馬', role: '軸2頭目' };
+      f3 = { odds: '40倍以上', count: '4〜6頭', cond: `大穴の${tenkei === '前残り' ? '逃げ先行' : '差し追込'}馬・コース実績持ち`, role: 'ヒモ（大穴含む）' };
+      buyCount = '30〜50点';
+    }
+
+    return { f1, f2, f3, buyCount, arekido, cd };
+  },
+
+  getCourseData(course, surface, dist) {
+    const base = this.courseData[course]?.[surface];
+    if (!base) return { arekido: 50, tenkei: '傾向データなし', tags: [], warn: [] };
+    return base[dist] || base['default'] || { arekido: 50, tenkei: '傾向データなし', tags: [], warn: [] };
+  },
+
+  // 血統メモ
+  getBloodMemo(course, surface, dist) {
+    const memos = [];
+    if (surface === 'ダート') {
+      if (course === '中山' && dist >= 1800) memos.push({ icon: '🐴', text: '<strong>ホッコータルマエ産駒</strong>外枠で期待値高い' });
+      if (['阪神','京都'].includes(course)) memos.push({ icon: '🐴', text: '<strong>ダノンレジェンド産駒</strong>良ダート◎' });
+      if (dist === 1700 && ['札幌','函館','福島','小倉'].includes(course)) {
+        memos.push({ icon: '⚠️', text: '<strong>ダート1700注意</strong>非主流血統（サンデー系以外）が有利。父サンデー系単勝10倍以内は嫌い材料' });
+      }
+      if (course === '阪神') memos.push({ icon: '🐴', text: '<strong>カレンブラックヒル産駒</strong>外枠（6〜8枠）◎' });
+    } else {
+      if (course === '福島' && dist >= 2000) memos.push({ icon: '🐴', text: '<strong>キズナ産駒</strong>福島芝2000で複勝40.9%・単回240%' });
+      if (course === '阪神' && dist >= 2200) memos.push({ icon: '🐴', text: '<strong>東京でキレ負けするタフな馬◎</strong>消耗戦向き' });
+      if (dist >= 2600) memos.push({ icon: '🐴', text: '<strong>ステイゴールド系</strong>長距離消耗戦に強い（オルフェ・ゴルシ産駒）' });
+    }
+    if (dist >= 1200) {
+      memos.push({ icon: '📌', text: '<strong>距離延長穴狙い</strong>：ハーツクライ・ハービンジャー・ネオユニヴァース・ドリームジャーニーなど延長得意血統で前走大敗馬は注意' });
+    }
+    return memos;
+  },
+
+  // 騎手メモ
+  getJockeyMemo(course, surface) {
+    const memos = [];
+    if (course === '中京') memos.push({ icon: '🏇', text: '<strong>西村淳也</strong>中京◎積極策で穴。<strong>池添謙一</strong>芝ダート高期待値' });
+    if (course === '新潟') memos.push({ icon: '🏇', text: '<strong>柴田裕一郎</strong>新潟ダート短距離で単勝1〜3万円級の穴。<strong>菊沢一樹</strong>千直得意' });
+    if (surface === 'ダート') memos.push({ icon: '🏇', text: '<strong>ダート回収率高い騎手</strong>を軸に。高杉吏麒（中京ダート神）・荻野極（左回り）・国分優（ダート中距離）' });
+    if (course === '東京' && surface === 'ダート') memos.push({ icon: '🏇', text: '<strong>原・こわたく</strong>東京ダートで期待値高い' });
+    return memos;
+  }
+};
+
+// ===== 生成処理 =====
+async function generate() {
+  if (!state.course || !state.surface || !state.heads || !state.tenkei) {
+    alert('競馬場・コース・頭数・展開をすべて選択してください');
+    return;
+  }
+
+  state.gradeName = document.getElementById('grade-name').value;
+
+  document.getElementById('run-btn').disabled = true;
+  document.getElementById('result').style.display = 'none';
+  document.getElementById('loading').style.display = 'block';
+
+  // ちょっと待つ（演出）
+  await new Promise(r => setTimeout(r, 900));
+
+  document.getElementById('loading').style.display = 'none';
+  renderResult();
+  document.getElementById('run-btn').disabled = false;
+}
+
+function renderResult() {
+  const { course, surface, distance, heads, tenkei, grade, gradeName } = state;
+  const { f1, f2, f3, buyCount, arekido, cd } = DB.calcFormation(course, surface, distance, heads, tenkei);
+
+  const arekidoLabel = arekido <= 40 ? '堅い' : arekido <= 52 ? '標準' : arekido <= 62 ? '荒れやすい' : '大荒れ注意';
+  const arekidoColor = arekido <= 40 ? '#40a060' : arekido <= 52 ? '#c8a84b' : arekido <= 62 ? '#d08040' : '#d64040';
+
+  const bloodMemos = DB.getBloodMemo(course, surface, distance);
+  const jockeyMemos = DB.getJockeyMemo(course, surface);
+  const allMemos = [...bloodMemos, ...jockeyMemos];
+
+  const isGrade = grade === '重賞';
+  const raceLabel = isGrade && gradeName ? gradeName : `${course}${surface}${distance}m`;
+
+  // 三連複点数目安
+  const h = parseInt(heads);
+  const f1c = f1.count.includes('2') ? 2 : 1;
+  const f3c = parseInt(f3.count.split('〜')[1] || f3.count);
+  const estTickets = f1c * 2 * f3c;
+
+  const html = `
+    <div class="result-header">
+      <div class="result-label">フォーメーション提案</div>
+      <div class="result-title">${raceLabel}</div>
+      <div class="result-meta">${tenkei}展開想定 ／ ${heads}頭立て</div>
+    </div>
+
+    ${isGrade ? `
+    <div class="graded-banner" style="display:block">
+      📊 重賞の場合は過去5年データも参照推奨。
+      <a href="https://race.netkeiba.com/top/" target="_blank">netkeiba</a> か
+      <a href="https://www.jra.go.jp/" target="_blank">JRA公式</a> のURLを貼ってください。
+    </div>` : ''}
+
+    <div class="arekido-row">
+      <div class="arekido-label">荒れ度</div>
+      <div class="arekido-bar">
+        <div class="arekido-fill" style="width:${arekido}%"></div>
+      </div>
+      <div class="arekido-val" style="color:${arekidoColor}">${arekidoLabel}</div>
+    </div>
+
+    <div class="tags-row">
+      <div class="tag highlight">${cd.tenkei}</div>
+      ${cd.tags.map(t => `<div class="tag">${t}</div>`).join('')}
+      ${cd.warn.map(w => `<div class="tag warn">⚠ ${w}</div>`).join('')}
+    </div>
+
+    <div class="formation-section">
+      <div class="formation-title">三連複フォーメーション 推奨構成</div>
+
+      <div class="form-row">
+        <div class="form-row-header">
+          <div class="form-badge badge-1">1</div>
+          <div class="form-row-label">1列目（${f1.role}）</div>
+          <div class="form-count">${f1.count}</div>
+        </div>
+        <div class="form-detail">
+          <div class="form-odds"><span class="r1">推奨オッズ帯：${f1.odds}</span></div>
+          <div class="form-cond">条件：${f1.cond}</div>
+          <div class="form-point">✦ テン1ハロン上位かつ当該コース複勝率上位馬を優先</div>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-row-header">
+          <div class="form-badge badge-2">2</div>
+          <div class="form-row-label">2列目（${f2.role}）</div>
+          <div class="form-count">${f2.count}</div>
+        </div>
+        <div class="form-detail">
+          <div class="form-odds"><span class="r2">推奨オッズ帯：${f2.odds}</span></div>
+          <div class="form-cond">条件：${f2.cond}</div>
+          <div class="form-point">✦ 前走G2以上・前走上がり3位以内・5歳以下を優先</div>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-row-header">
+          <div class="form-badge badge-3">3</div>
+          <div class="form-row-label">3列目（${f3.role}）</div>
+          <div class="form-count">${f3.count}</div>
+        </div>
+        <div class="form-detail">
+          <div class="form-odds"><span class="r3">推奨オッズ帯：${f3.odds}</span></div>
+          <div class="form-cond">条件：${f3.cond}</div>
+          <div class="form-point">✦ 距離延長×延長得意血統×前走大敗馬を穴候補に</div>
+          ${arekido > 52 ? '<div class="form-warn">⚡ 荒れやすいコース。大穴ヒモを1〜2頭広げる</div>' : ''}
+        </div>
+      </div>
+
+      <div class="ticket-info">
+        <div class="ticket-box">
+          <div class="ticket-num">${buyCount}</div>
+          <div class="ticket-label">推奨点数目安</div>
+        </div>
+        <div class="ticket-box">
+          <div class="ticket-num">${arekido}%</div>
+          <div class="ticket-label">荒れ指数</div>
+        </div>
+      </div>
+    </div>
+
+    ${allMemos.length > 0 ? `
+    <div class="memo-section">
+      <div class="memo-title">血統 / 騎手 メモ</div>
+      ${allMemos.map(m => `
+        <div class="memo-item">
+          <span class="memo-icon">${m.icon}</span>
+          <span class="memo-text">${m.text}</span>
+        </div>
+      `).join('')}
+    </div>` : ''}
+
+    <div class="advice-section">
+      <div class="memo-title">回収率アドバイス</div>
+      <div class="advice-box">
+        ${tenkei === '前残り'
+          ? `<strong>前残り展開</strong>の場合、逃げ先行馬のオッズは低くなりがちです。<strong>1列目は中穴（${f1.odds}）の先行馬</strong>を狙い、人気の追込み馬を切ることで回収率が上がりやすい組み合わせになります。`
+          : `<strong>差し展開</strong>の場合、前に行った馬が人気を集めやすく飛びやすい。<strong>差し・中団から末脚を使える中穴馬</strong>を1列目に据え、逃げ馬の人気が高ければ思い切って切りましょう。`
+        }
+        ${arekido > 55
+          ? `<br><br>このコースは<strong>荒れ指数${arekido}%</strong>と高め。3列目の大穴ヒモを積極的に広げることで期待値が上がります。的中率は下がりますが<strong>回収率特化</strong>の買い方です。`
+          : ''}
+      </div>
+    </div>
+
+    <button class="reset-btn" onclick="resetResult()">← 条件を変更する</button>
+  `;
+
+  const resultEl = document.getElementById('result');
+  resultEl.innerHTML = html;
+  resultEl.style.display = 'block';
+  resultEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function resetResult() {
+  document.getElementById('result').style.display = 'none';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+</script>
+</body>
+</html>
